@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SELLER
+}
+
+enum ProductDimension {
+  WEIGHT
+  VOLUME
+  COUNT
+}
+
+enum InventoryUnit {
+  GRAM
+  KILOGRAM
+  MILLILITER
+  LITER
+  ITEM
+}
+
+enum DocumentType {
+  QUOTATION
+  ORDER
+}
+
+enum DocumentStatus {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  FULFILLED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role
+  documents    Document[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Product {
+  id                    String              @id @default(cuid())
+  name                  String
+  sku                   String              @unique
+  category              String?
+  description           String?
+  dimension             ProductDimension
+  inventoryBaseQuantity Decimal             @db.Decimal(30, 6)
+  pricePerBaseUnit      Decimal             @db.Decimal(30, 6)
+  unitOptions           ProductUnitOption[]
+  orderLines            OrderLine[]
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+}
+
+model ProductUnitOption {
+  id        String        @id @default(cuid())
+  productId String
+  unit      InventoryUnit
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, unit])
+}
+
+model Document {
+  id          String         @id @default(cuid())
+  type        DocumentType
+  status      DocumentStatus @default(SUBMITTED)
+  createdById String
+  notes       String?
+  totalAmount Decimal        @db.Decimal(30, 6)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  createdBy   User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  lines       OrderLine[]
+}
+
+model OrderLine {
+  id                   String        @id @default(cuid())
+  documentId           String
+  productId            String
+  enteredUnit          InventoryUnit
+  enteredQuantity      Decimal       @db.Decimal(30, 6)
+  baseQuantity         Decimal       @db.Decimal(30, 6)
+  unitPriceAtOrder     Decimal       @db.Decimal(30, 6)
+  lineTotal            Decimal       @db.Decimal(30, 6)
+  document             Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  product              Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+}
